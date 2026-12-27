@@ -56,6 +56,7 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-beta03")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-beta03")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.google.code.gson:gson:2.11.0")
     // API classes are supplied by the framework, the service client by this app.
     compileOnly("io.github.libxposed:api:102.0.0")
     implementation("io.github.libxposed:service:102.0.0")

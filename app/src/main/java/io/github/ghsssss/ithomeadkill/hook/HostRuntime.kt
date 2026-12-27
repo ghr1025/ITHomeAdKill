@@ -59,6 +59,7 @@ internal class HostRuntime(
     private val webVersions = WeakHashMap<WebView, String>()
     private val schedule = RefreshSchedule()
     private val preferences = HostPreferences(module, moduleLog, ::settingsChanged)
+    private val feedWebPromo = FeedWebPromoHook(hooks, { preferences.snapshot }, moduleLog)
     private val logged = mutableSetOf<String>()
     private var mutating = false
     private var ticking = false
@@ -97,12 +98,15 @@ internal class HostRuntime(
 
     fun attach(context: Context) {
         preferences.reload(true)
+        feedWebPromo.install(hostLoader)
+        if (context.classLoader !== hostLoader) feedWebPromo.install(context.classLoader)
         installRefreshHook(hostLoader)
         if (context.classLoader !== hostLoader) installRefreshHook(context.classLoader)
     }
 
     fun resumed(activity: Activity) {
         if (!isHost(activity)) return
+        feedWebPromo.install(activity.classLoader)
         val screen = screens.getOrPut(activity) { Screen(activity) }
         screen.resumed = true
         val root = screen.root.get() ?: return

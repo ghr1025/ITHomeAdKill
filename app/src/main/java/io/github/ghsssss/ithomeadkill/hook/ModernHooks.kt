@@ -36,6 +36,20 @@ internal object ModernHookFlow {
         }
     }
 
+    fun <T> transformResult(
+        proceed: () -> T,
+        transform: (T) -> T,
+        onFailure: (Throwable) -> Unit = {},
+    ): T {
+        val original = proceed()
+        return try {
+            transform(original)
+        } catch (error: Throwable) {
+            try { onFailure(error) } catch (_: Throwable) { }
+            original
+        }
+    }
+
     fun safely(action: () -> Unit, onFailure: (Throwable) -> Unit = {}) {
         try {
             action()
@@ -119,6 +133,30 @@ internal class ModernHooks(
                     )
                 }
             // Failed installs remain retryable. Every successful hook keeps its unhook handle.
+            handles[method] = handle
+            handle
+        } catch (error: Throwable) {
+            report("hook-install-failed:$name:${error.javaClass.simpleName}")
+            null
+        }
+    }
+
+    @Synchronized fun transformResult(
+        method: Method,
+        transform: (Any?) -> Any?,
+    ): XposedInterface.HookHandle? {
+        handles[method]?.let { return it }
+        val name = "${method.declaringClass.name}.${method.name}"
+        return try {
+            val handle = module.hook(method)
+                .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                .intercept { chain ->
+                    ModernHookFlow.transformResult(
+                        proceed = { chain.proceed() },
+                        transform = transform,
+                        onFailure = { error -> report("hook-result-transform-failed:$name:${error.javaClass.simpleName}") },
+                    )
+                }
             handles[method] = handle
             handle
         } catch (error: Throwable) {

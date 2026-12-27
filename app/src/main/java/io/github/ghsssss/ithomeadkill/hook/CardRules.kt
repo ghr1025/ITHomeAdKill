@@ -43,11 +43,17 @@ object CardRules {
         // parameter, a link in the query string or a news headline.
         when (uri.scheme) {
             "file" -> uri.rawAuthority == null && uri.rawPath?.let(redPacketPath::matches) == true
-            "https" -> uri.rawAuthority == "img.ithome.com" &&
-                uri.rawPath == "/zuihuimai/static/s11/2026-zfb/banner.html"
+            "https" -> isAlipayBanner(uri)
             else -> false
         }
     }.getOrDefault(false)
+
+    internal fun isAlipayBanner(url: String): Boolean =
+        runCatching { isAlipayBanner(URI(url)) }.getOrDefault(false)
+
+    private fun isAlipayBanner(uri: URI): Boolean = uri.scheme == "https" &&
+        uri.rawAuthority == "img.ithome.com" &&
+        uri.rawPath == "/zuihuimai/static/s11/2026-zfb/banner.html"
 
     fun classify(markers: List<Pair<String, String>>): CardKind? {
         // Decide once for the whole card. A later normal title must not undo
