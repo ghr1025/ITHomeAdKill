@@ -97,6 +97,47 @@ class ModernHookFlowTest {
         assertEquals(listOf(failure), failures)
     }
 
+    @Test fun resultTransformationRunsAfterOneSuccessfulHostCall() {
+        val original = Any()
+        val filtered = Any()
+        var calls = 0
+        val actual = ModernHookFlow.transformResult(
+            proceed = { calls++; original },
+            transform = { value -> assertSame(original, value); filtered },
+        )
+        assertSame(filtered, actual)
+        assertEquals(1, calls)
+    }
+
+    @Test fun failedResultTransformationPreservesTheOriginalAndCannotEscape() {
+        val original = Any()
+        val transformFailure = IllegalArgumentException("module-transform")
+        val failures = mutableListOf<Throwable>()
+        var calls = 0
+        val actual = ModernHookFlow.transformResult(
+            proceed = { calls++; original },
+            transform = { throw transformFailure },
+            onFailure = { failures += it },
+        )
+        assertSame(original, actual)
+        assertEquals(1, calls)
+        assertEquals(listOf(transformFailure), failures)
+    }
+
+    @Test fun resultTransformationPreservesTheExactHostException() {
+        val hostFailure = UnsupportedOperationException("host")
+        var transforms = 0
+        val escaped = runCatching {
+            ModernHookFlow.transformResult(
+                proceed = { throw hostFailure },
+                transform = { transforms++; it },
+                onFailure = { error("logger") },
+            )
+        }.exceptionOrNull()
+        assertSame(hostFailure, escaped)
+        assertEquals(0, transforms)
+    }
+
     @Test fun observationsSurroundExactlyOneCallAndPreserveItsResult() {
         val events = mutableListOf<String>()
         val expected = Any()

@@ -39,11 +39,21 @@ object CardRules {
 
     private fun isRedPacketTemplate(url: String): Boolean = runCatching {
         val uri = URI(url)
-        // The dedicated local feed template has no native advertisement badge.
-        // Do not match article text, arbitrary hongbao URLs, or login-guide cards.
-        uri.scheme == "file" && uri.rawAuthority == null &&
-            uri.rawPath?.let(redPacketPath::matches) == true
+        // These feed pages draw their own badges. Match the page, not a cache
+        // parameter, a link in the query string or a news headline.
+        when (uri.scheme) {
+            "file" -> uri.rawAuthority == null && uri.rawPath?.let(redPacketPath::matches) == true
+            "https" -> isAlipayBanner(uri)
+            else -> false
+        }
     }.getOrDefault(false)
+
+    internal fun isAlipayBanner(url: String): Boolean =
+        runCatching { isAlipayBanner(URI(url)) }.getOrDefault(false)
+
+    private fun isAlipayBanner(uri: URI): Boolean = uri.scheme == "https" &&
+        uri.rawAuthority == "img.ithome.com" &&
+        uri.rawPath == "/zuihuimai/static/s11/2026-zfb/banner.html"
 
     fun classify(markers: List<Pair<String, String>>): CardKind? {
         // Decide once for the whole card. A later normal title must not undo

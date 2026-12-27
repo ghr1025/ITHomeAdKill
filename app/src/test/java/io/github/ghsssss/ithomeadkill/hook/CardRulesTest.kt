@@ -102,17 +102,51 @@ class CardRulesTest {
         assertTrue(CardRules.isConfirmedWebPromo(true, emptyList(), listOf(redPacketUrl)))
     }
 
+    private val alipayBanner = "https://img.ithome.com/zuihuimai/static/s11/2026-zfb/banner.html"
+
     @Test fun redPacketTemplateBelongsOnlyToWebPromos() {
+        assertWebPromoOwnership(redPacketUrl)
+    }
+
+    @Test fun alipayBannerBelongsOnlyToWebPromos() {
+        assertWebPromoOwnership("$alipayBanner?t=20261226")
+    }
+
+    private fun assertWebPromoOwnership(url: String) {
         for (ads in listOf(false, true)) for (webPromos in listOf(false, true)) {
             for (adSignature in listOf(false, true)) {
                 assertEquals("ads=$ads webPromos=$webPromos signature=$adSignature", webPromos,
                     CardRules.shouldHide(settings(Toggle.AD_CARDS to ads, Toggle.WEB_PROMOS to webPromos),
-                        adSignature, true, emptyList(), listOf(redPacketUrl)))
+                        adSignature, true, emptyList(), listOf(url)))
             }
         }
         assertFalse(CardRules.shouldHide(settings(Toggle.MASTER to false), false, true,
-            emptyList(), listOf(redPacketUrl)))
-        assertFalse(CardRules.shouldHide(null, false, true, emptyList(), listOf(redPacketUrl)))
+            emptyList(), listOf(url)))
+        assertFalse(CardRules.shouldHide(null, false, true, emptyList(), listOf(url)))
+    }
+
+    @Test fun alipayBannerMatchesThePageRegardlessOfCacheOrThemeSuffix() {
+        for (url in listOf(alipayBanner, "$alipayBanner?t=20261226&night=1#top")) {
+            assertTrue(url, CardRules.isConfirmedWebPromo(true, emptyList(), listOf(url)))
+            assertFalse(url, CardRules.shouldHide(settings(), false, false, emptyList(), listOf(url)))
+        }
+    }
+
+    @Test fun alipayBannerDoesNotMatchNewsOrOtherWebCards() {
+        val title = listOf("tv_title" to "支付宝福利：天天领大额红包，最高88元")
+        assertFalse(CardRules.shouldHide(settings(), false, false, title))
+        for (url in listOf(
+            alipayBanner.replace("https:", "http:"),
+            alipayBanner.replace("img.ithome.com", "img.ithome.com.example.org"),
+            alipayBanner.replace("://", "://user@"),
+            alipayBanner.replace("img.ithome.com", "img.ithome.com:8443"),
+            alipayBanner.replace("2026-zfb", "other"),
+            alipayBanner.replace("banner.html", "banner1.png"),
+            "$alipayBanner.bak",
+            "https://www.ithome.com/news.html?next=$alipayBanner",
+        )) {
+            assertFalse(url, CardRules.shouldHide(settings(), false, true, title, listOf(url)))
+        }
     }
 
     @Test fun redPacketTemplateRequiresTheExactHostPrivateFileInsideAWebCard() {
